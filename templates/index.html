@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - Who Is at Home</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <meta http-equiv="refresh" content="60">
+    <script src="//unpkg.com/alpinejs" defer></script>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Who Is at Home</h1>
+                <p class="text-secondary text-sm mt-1">Real-time WiFi presence tracking</p>
+            </div>
+            <div class="flex flex-gap">
+                <a href="/settings" class="btn btn-secondary btn-sm">⚙️ Settings</a>
+                <a href="/logs" class="btn btn-secondary btn-sm">📊 View Logs</a>
+                <span class="status-badge status-home">
+                    <span class="status-dot online"></span>
+                    System Online
+                </span>
+            </div>
+        </header>
+
+        <main>
+            <!-- People Section -->
+            <section class="mb-3">
+                <div class="flex-between mb-2">
+                    <h2>People ({{ people|length }})</h2>
+                    <form action="/scan" method="post" style="display: inline;">
+                        <button type="submit" class="btn btn-primary">
+                            🔍 Scan Network
+                        </button>
+                    </form>
+                </div>
+
+                {% if people %}
+                <div class="card-grid">
+                    {% for person in people %}
+                    <div class="card">
+                        <div class="card-header">
+                            <a href="/people/{{ person.id }}"
+                                style="color: var(--text-primary); text-decoration: none;">
+                                <h3>{{ person.name }}</h3>
+                            </a>
+                            {% if person.is_home %}
+                            <span class="status-badge status-home">
+                                <span class="status-dot online"></span>
+                                Home
+                            </span>
+                            {% else %}
+                            <span class="status-badge status-away">
+                                <span class="status-dot offline"></span>
+                                Away
+                            </span>
+                            {% endif %}
+                        </div>
+
+                        <div class="device-list">
+                            <div class="flex-between mb-1">
+                                <span class="text-secondary text-sm">Last seen</span>
+                                {% if person.last_seen %}
+                                <span class="text-sm" x-data="{ date: new Date('{{ person.last_seen.isoformat() }}Z') }"
+                                    x-text="date.toLocaleString()"></span>
+                                {% else %}
+                                <span class="text-sm text-secondary">Never</span>
+                                {% endif %}
+                            </div>
+
+                            {% if person.devices %}
+                            <div style="margin-top: 0.75rem;">
+                                <span class="text-secondary text-xs font-bold"
+                                    style="text-transform: uppercase; letter-spacing: 0.5px;">Devices ({{
+                                    person.devices|length }})</span>
+                                {% for device in person.devices %}
+                                <div class="device-item mt-1">
+                                    <div class="device-info">
+                                        <span class="device-label">{{ device.label or device.hostname or 'Unknown
+                                            Device' }}</span>
+                                        <span class="device-ip">{{ device.ip_address }}</span>
+                                    </div>
+                                    {% if device.last_seen and (request.state.now - device.last_seen).total_seconds() <
+                                        300 %} <span class="status-online">● Online</span>
+                                        {% else %}
+                                        <span class="status-offline">○ Offline</span>
+                                        {% endif %}
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <p class="text-secondary text-sm mt-2" style="font-style: italic;">No devices assigned</p>
+                            {% endif %}
+                        </div>
+
+                        <div class="mt-2">
+                            <a href="/people/{{ person.id }}" class="btn btn-secondary btn-sm"
+                                style="width: 100%; justify-content: center;">
+                                View Details →
+                            </a>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="card" style="text-align: center; padding: 3rem;">
+                    <h3 style="color: var(--text-secondary); margin-bottom: 1rem;">No people configured yet</h3>
+                    <p class="text-secondary mb-2">Add your first person to start tracking presence</p>
+                    <form action="/setup/demo" method="post" style="display: inline;">
+                        <button type="submit" class="btn btn-primary btn-lg">
+                            Create Demo Data
+                        </button>
+                    </form>
+                </div>
+                {% endif %}
+            </section>
+
+            <!-- Unknown Devices Section -->
+            {% if unknown_count > 0 %}
+            <section class="mb-3">
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Unknown Devices ({{ unknown_count }})</h3>
+                        <span class="text-secondary text-sm">Assign to people</span>
+                    </div>
+
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>IP Address</th>
+                                    <th>MAC Address</th>
+                                    <th>Hostname</th>
+                                    <th style="width: 300px;">Assign To</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for device in unknown_devices %}
+                                <tr>
+                                    <td><span class="font-mono font-bold" style="color: var(--accent);">{{
+                                            device.ip_address }}</span></td>
+                                    <td><span class="font-mono text-sm text-secondary">{{ device.mac_address or '-'
+                                            }}</span></td>
+                                    <td>{{ device.hostname or 'Unknown' }}</td>
+                                    <td>
+                                        <form action="/devices/assign" method="post" class="flex flex-gap">
+                                            <input type="hidden" name="ip_address" value="{{ device.ip_address }}">
+                                            <input type="text" name="label" placeholder="Label"
+                                                style="flex: 1; min-width: 80px;">
+                                            <select name="person_id" style="flex: 1; min-width: 100px;">
+                                                <option value="">Select person...</option>
+                                                {% for p in people %}
+                                                <option value="{{ p.id }}">{{ p.name }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            <button type="submit" class="btn btn-primary btn-sm">Add</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+            {% endif %}
+
+            <!-- Quick Actions Section -->
+            <section>
+                <div class="card-grid" style="grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));">
+                    <div class="card">
+                        <h3>Add Person</h3>
+                        <form action="/people" method="post" class="mt-2">
+                            <input type="text" name="name" placeholder="Person Name" required class="mb-1">
+                            <button type="submit" class="btn btn-primary" style="width: 100%;">Create</button>
+                        </form>
+                    </div>
+
+                    <div class="card">
+                        <h3>Track IP Manually</h3>
+                        <form action="/devices/manual" method="post" class="mt-2">
+                            <input type="text" name="ip_address" placeholder="IP Address" required class="mb-1">
+                            <input type="text" name="label" placeholder="Label (optional)" class="mb-1">
+                            <select name="person_id" class="mb-1">
+                                <option value="">No owner</option>
+                                {% for p in people %}
+                                <option value="{{ p.id }}">{{ p.name }}</option>
+                                {% endfor %}
+                            </select>
+                            <button type="submit" class="btn btn-primary" style="width: 100%;">Track IP</button>
+                        </form>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+
+</html>

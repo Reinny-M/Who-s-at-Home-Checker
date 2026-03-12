@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ title }} - Who Is at Home</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>Settings</h1>
+                <p class="text-secondary text-sm mt-1">Configure system behavior</p>
+            </div>
+            <a href="/" class="btn btn-secondary">← Back to Dashboard</a>
+        </header>
+
+        <main>
+            <section>
+                <div class="card">
+                    <div class="card-header">
+                        <h3>Polling Configuration</h3>
+                        <span class="text-secondary text-sm">Background device scanning</span>
+                    </div>
+
+                    <form action="/settings" method="post" class="mt-2">
+                        <div style="margin-bottom: 1.5rem;">
+                            <label for="poll_interval" style="display: block; font-weight: 600; margin-bottom: 0.5rem;">
+                                Poll Interval (seconds)
+                            </label>
+                            <p class="text-secondary text-sm" style="margin-bottom: 1rem;">
+                                How often the system scans assigned devices. Lower values provide faster updates but use
+                                more resources.
+                            </p>
+                            <input type="number" id="poll_interval" name="poll_interval_seconds"
+                                value="{{ poll_interval }}" min="5" max="300" step="5" required
+                                style="max-width: 200px;">
+                            <p class="text-secondary text-xs mt-1">
+                                Range: 5-300 seconds (default: 10)
+                            </p>
+                        </div>
+
+                        <div class="flex flex-gap">
+                            <button type="submit" class="btn btn-primary">Save Settings</button>
+                            <button type="button" class="btn btn-secondary"
+                                onclick="document.getElementById('poll_interval').value = '10'; this.form.submit();">
+                                Reset to Default
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Information Section -->
+            <section class="mt-3">
+                <div class="card">
+                    <h3>How Polling Works</h3>
+                    <div class="mt-2" style="line-height: 1.7;">
+                        <p class="text-secondary mb-2">
+                            The system uses <strong>targeted polling</strong> to efficiently track device presence:
+                        </p>
+                        <ul style="list-style: disc; margin-left: 1.5rem; color: var(--text-secondary);">
+                            <li class="mb-1">Only <strong>assigned devices</strong> (devices linked to people) are
+                                scanned</li>
+                            <li class="mb-1">Uses reliable <strong>ARP packets</strong> (same method as manual refresh)
+                            </li>
+                            <li class="mb-1">Automatically updates person presence status based on device availability
+                            </li>
+                            <li class="mb-1">All scans are logged in the <a href="/logs"
+                                    style="color: var(--accent);">System Logs</a></li>
+                        </ul>
+
+                        <div class="mt-2" style="padding: 1rem; background: var(--bg-secondary); border-radius: 8px;">
+                            <p class="text-sm">
+                                <strong>Tip:</strong> For most home networks, 10-15 seconds provides a good balance
+                                between responsiveness and system load.
+                                Increase the interval if you have many devices or want to reduce network traffic.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+
+</html>

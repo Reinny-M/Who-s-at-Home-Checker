@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+scapy
+pydantic
+sqlalchemy
+pydantic-settings
+netifaces
+jinja2
+python-multipart
+httpx
+icmplib

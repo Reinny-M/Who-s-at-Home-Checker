@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ person.name }} - Who Is at Home</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+    <script src="//unpkg.com/alpinejs" defer></script>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <a href="/" style="color: var(--text-secondary); text-decoration: none;">&larr; Back to Dashboard</a>
+                <h1>{{ person.name }}</h1>
+            </div>
+            <div class="status-indicator">
+                {% if person.is_home %}
+                <span class="status-badge status-home">Home</span>
+                {% else %}
+                <span class="status-badge status-away">Away</span>
+                {% endif %}
+            </div>
+        </header>
+
+        <main>
+            <div class="card-grid" style="grid-template-columns: 1fr 1fr; margin-bottom: 2rem;">
+                <!-- Devices -->
+                <div class="card">
+                    <h2>Devices</h2>
+                    {% if person.devices %}
+                    <div style="display: flex; flex-direction: column; gap: 1rem;">
+                        {% for device in person.devices %}
+                        <div style="background: rgba(0,0,0,0.2); padding: 1rem; border-radius: 6px; border: 1px solid var(--border);"
+                            x-data="{
+                                scanning: false,
+                                showModal: false,
+                                scanLog: [],
+                                scanResult: null,
+                                async refreshDevice() {
+                                    this.scanning = true;
+                                    this.showModal = true;
+                                    this.scanLog = ['🔍 Initiating scan...', 'Target: {{ device.ip_address }}'];
+                                    this.scanResult = null;
+                                    
+                                    setTimeout(() => { this.scanLog.push('⚡ Sending ARP packets...'); }, 300);
+                                    setTimeout(() => { this.scanLog.push('🔁 Retry #1...'); }, 1000);
+                                    setTimeout(() => { this.scanLog.push('🔁 Retry #2...'); }, 2000);
+                                    
+                                    const formData = new FormData();
+                                    formData.append('original_ip', '{{ device.ip_address }}');
+                                    formData.append('ip_address', '{{ device.ip_address }}');
+                                    
+                                    try {
+                                        const response = await fetch('/devices/refresh', {
+                                            method: 'POST',
+                                            body: formData
+                                        });
+                                        const data = await response.json();
+                                        
+                                        this.scanResult = data;
+                                        this.scanLog.push('✅ Scan complete!');
+                                        this.scanLog.push(`Status: ${data.status.toUpperCase()}`);
+                                        this.scanLog.push(`Duration: ${data.duration_ms}ms`);
+                                        
+                                        if (data.status === 'online') {
+                                            setTimeout(() => { location.reload(); }, 2000);
+                                        }
+                                    } catch(e) {
+                                        this.scanLog.push('❌ Error: ' + e.message);
+                                    } finally {
+                                        this.scanning = false;
+                                    }
+                                }
+                            }">
+
+                            <!-- Modal Overlay -->
+                            <div x-show="showModal" @click="showModal = false"
+                                style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 1000; display: flex; align-items: center; justify-content: center;"
+                                x-transition>
+                                <div @click.stop
+                                    style="background: var(--card-bg); border: 2px solid var(--accent); border-radius: 8px; padding: 2rem; min-width: 500px; max-width: 600px;">
+                                    <h3 style="margin-top: 0; color: var(--accent);">🔍 Scanning {{ device.ip_address }}
+                                    </h3>
+
+                                    <div
+                                        style="background: rgba(0,0,0,0.5); padding: 1rem; border-radius: 4px; font-family: monospace; font-size: 0.85rem; max-height: 200px; overflow-y: auto; margin-bottom: 1rem;">
+                                        <template x-for="(log, index) in scanLog" :key="index">
+                                            <div x-text="log" style="margin: 4px 0;"></div>
+                                        </template>
+                                    </div>
+
+                                    <div x-show="scanResult"
+                                        style="padding: 1rem; border-radius: 4px; margin-bottom: 1rem;"
+                                        :style="scanResult && scanResult.status === 'online' ? 'background: rgba(63, 185, 80, 0.2); border: 1px solid var(--success);' : 'background: rgba(248, 81, 73, 0.2); border: 1px solid var(--danger);'">
+                                        <div style="font-size: 1.2rem; font-weight: bold; margin-bottom: 0.5rem;"
+                                            :style="scanResult && scanResult.status === 'online' ? 'color: var(--success);' : 'color: var(--danger);'">
+                                            <span
+                                                x-text="scanResult ? (scanResult.status === 'online' ? '✅ DEVICE IS ONLINE' : '❌ DEVICE IS OFFLINE') : ''"></span>
+                                        </div>
+                                        <div x-show="scanResult && scanResult.details.mac"
+                                            style="font-size: 0.9rem; color: var(--text-secondary);">
+                                            MAC: <span x-text="scanResult ? scanResult.details.mac : ''"></span>
+                                        </div>
+                                        <div x-show="scanResult && scanResult.details.hostname"
+                                            style="font-size: 0.9rem; color: var(--text-secondary);">
+                                            Hostname: <span
+                                                x-text="scanResult ? scanResult.details.hostname : ''"></span>
+                                        </div>
+                                    </div>
+
+                                    <button @click="showModal = false"
+                                        style="background: var(--accent); color: white; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; width: 100%;">
+                                        Close
+                                    </button>
+                                </div>
+                            </div>
+
+                            <form action="/devices/update" method="post">
+                                <input type="hidden" name="original_ip" value="{{ device.ip_address }}">
+                                <input type="hidden" name="person_id" value="{{ person.id }}">
+
+                                <div
+                                    style="margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center;">
+                                    <span
+                                        style="font-family: monospace; color: var(--text-secondary); font-size: 1.1em; font-weight: bold;">{{
+                                        device.ip_address }}</span>
+                                    <div style="display: flex; gap: 8px;">
+                                        <button type="button" @click="refreshDevice()" :disabled="scanning"
+                                            style="background: transparent; border: 1px solid var(--accent); color: var(--accent); cursor: pointer; font-size: 0.8rem; padding: 2px 8px; border-radius: 4px;"
+                                            x-text="scanning ? 'Scanning...' : 'Refresh'">
+                                            Refresh
+                                        </button>
+                                        <button type="submit" formaction="/devices/delete"
+                                            onclick="return confirm('Stop tracking this IP?')"
+                                            style="background: transparent; border: none; color: var(--danger); cursor: pointer; font-size: 0.8rem;">
+                                            Delete
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div style="display: grid; gap: 0.5rem;">
+                                    <label style="font-size: 0.8rem; color: var(--text-secondary);">Label</label>
+                                    <input type="text" name="label" value="{{ device.label or '' }}"
+                                        placeholder="My Device"
+                                        style="background: var(--bg-color); border: 1px solid var(--border); color: white; padding: 4px; border-radius: 4px;">
+
+                                    <label style="font-size: 0.8rem; color: var(--text-secondary);">Change IP
+                                        (Advanced)</label>
+                                    <input type="text" name="ip_address" value="{{ device.ip_address }}"
+                                        style="background: var(--bg-color); border: 1px solid var(--border); color: white; padding: 4px; border-radius: 4px;">
+
+                                    <label style="font-size: 0.8rem; color: var(--text-secondary);">MAC Address
+                                        (Optional)</label>
+                                    <input type="text" name="mac_address" value="{{ device.mac_address or '' }}"
+                                        style="background: var(--bg-color); border: 1px solid var(--border); color: white; padding: 4px; border-radius: 4px;">
+                                </div>
+
+                                <div style="margin-top: 0.5rem; text-align: right;">
+                                    <button type="submit"
+                                        style="background: var(--accent); color: white; border: none; padding: 4px 12px; border-radius: 4px; cursor: pointer;">Save</button>
+                                </div>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <p style="color: var(--text-secondary);">No devices assigned.</p>
+                    {% endif %}
+                </div>
+
+                <!-- History -->
+                <div class="card">
+                    <h2>Presence History</h2>
+                    <table style="width: 100%; border-collapse: collapse; font-size: 0.9rem;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid var(--border);">
+                                <th style="text-align: left; padding: 0.5rem;">Time</th>
+                                <th style="text-align: left; padding: 0.5rem;">Event</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for log in logs %}
+                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);"
+                                x-data="{ date: new Date('{{ log.timestamp.isoformat() }}Z') }">
+                                <td style="padding: 0.5rem; color: var(--text-secondary);"
+                                    x-text="date.toLocaleString()"></td>
+                                <td style="padding: 0.5rem;">
+                                    {% if log.event_type == 'ARRIVED' %}
+                                    <span style="color: var(--success); font-weight: bold;">Arrived Home</span>
+                                    {% else %}
+                                    <span style="color: var(--danger);">Departed</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="2"
+                                    style="padding: 1rem; text-align: center; color: var(--text-secondary);">No history
+                                    yet.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+</body>
+
+</html>
